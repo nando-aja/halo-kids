@@ -7,6 +7,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { pantiService } from '../api';
+import { getPantiImageCandidates, handlePantiImageError } from '../utils/pantiImage';
 
 export default function OrphanageDirectory({
   onSelectPanti,
@@ -33,7 +34,7 @@ export default function OrphanageDirectory({
           throw new Error('Format data direktori tidak valid.');
         }
 
-        const mapped = res.map((p, idx) => ({
+        const mapped = res.map((p) => ({
           id: p.id,
           name: p.nama_panti,
           category:
@@ -44,9 +45,8 @@ export default function OrphanageDirectory({
             ? `AKREDITASI ${p.status_akreditasi} KEMENSOS`
             : 'TERDAFTAR RESMI',
           regNo: `NO: ${p.id}/LKSA/DINSOS`,
-          image:
-            p.foto_panti ||
-            (idx % 2 === 0 ? '/lksa1.jpg' : '/lksa2.jpg'),
+          images: getPantiImageCandidates(p),
+          image: getPantiImageCandidates(p)[0],
           location: p.alamat || 'Alamat belum tersedia',
           anakCount: `${p.jumlah_anak_asuh || p.jumlah_anak_saat_ini || 0} Anak`,
           usia: '0 - 18 Thn',
@@ -291,10 +291,9 @@ export default function OrphanageDirectory({
                 >
                   <img
                     src={panti.image}
+                    data-idx="0"
                     alt={panti.name}
-                    onError={(event) => {
-                      event.currentTarget.src = '/lksa1.jpg';
-                    }}
+                    onError={(event) => handlePantiImageError(event, panti.images)}
                     style={{
                       width: '100%',
                       height: '100%',

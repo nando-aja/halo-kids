@@ -1,0 +1,9 @@
+Taruh foto panti di folder ini. Nama file = nama panti (huruf kecil, spasi jadi "-", tanpa simbol).
+Ekstensi: .jpg .jpeg .png .webp
+
+Panti cinta Orang Tua      -> panti-cinta-orang-tua.jpg
+Panti Asuhan Cinta Kasih   -> panti-asuhan-cinta-kasih.jpg
+Panti Jannatul Firdaus     -> panti-jannatul-firdaus.jpg
+
+Jika tidak ada file yang cocok, dipakai gambar bawaan (lksa1/2/3.jpg) berdasarkan id panti.
+Hapus file ini kalau tidak diperlukan.

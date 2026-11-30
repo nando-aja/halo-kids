@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, MapPin, Phone, Building2, CheckCircle2, Heart, Award, Copy, Check } from 'lucide-react';
+import { handlePantiImageError } from '../../utils/pantiImage';
 
 export default function PantiDetailModal({ panti, onClose }) {
   const [copied, setCopied] = React.useState(false);
@@ -20,7 +21,9 @@ export default function PantiDetailModal({ panti, onClose }) {
         <div style={{ position: 'relative', height: '220px', background: '#0b1f5c' }}>
           <img 
             src={panti.image} 
+            data-idx="0"
             alt={panti.name}
+            onError={(e) => handlePantiImageError(e, panti.images)}
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
 

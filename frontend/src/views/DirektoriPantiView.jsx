@@ -3,6 +3,7 @@ import { Search, MapPin, Building2, Phone, CheckCircle2, ShieldCheck, Heart, Pac
 import Footer from '../components/Footer';
 import pantiService from '../api/pantiService';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import { getPantiImageCandidates, handlePantiImageError } from '../utils/pantiImage';
 
 export default function DirektoriPantiView({
   isLoggedIn,
@@ -44,7 +45,7 @@ useEffect(() => {
       }
 
       const mapped = await Promise.all(
-        rawList.map(async (p, idx) => {
+        rawList.map(async (p) => {
           let goods = [];
 
           try {
@@ -69,9 +70,8 @@ useEffect(() => {
               ? `AKREDITASI ${p.status_akreditasi} KEMENSOS`
               : 'TERDAFTAR RESMI',
             regNo: `NO: ${p.id}/LKSA/DINSOS`,
-            image:
-              p.foto_panti ||
-              (idx % 2 === 0 ? '/lksa1.jpg' : '/lksa2.jpg'),
+            images: getPantiImageCandidates(p),
+            image: getPantiImageCandidates(p)[0],
             kecamatan: p.alamat
               ? p.alamat.split('•')[0].trim()
               : '-',
@@ -280,7 +280,9 @@ useEffect(() => {
                 <div style={{ position: 'relative', height: '210px', background: '#f1f5f9' }}>
                   <img 
                     src={panti.image} 
+                    data-idx="0"
                     alt={panti.name}
+                    onError={(e) => handlePantiImageError(e, panti.images)}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                   
