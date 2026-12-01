@@ -3,9 +3,12 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from app.db.models.pengajuan_lksa import PengajuanLKSA
+from app.db.models.dokumen_pengajuan_lksa import DokumenPengajuanLKSA
+from app.services.lksa_storage import create_lksa_signed_urls
 
 from app.db.models.report_audit import AuditLogPengaduan
 from app.api.deps import get_db, get_optional_current_user
@@ -58,6 +61,63 @@ def list_public_announcements(
         .all()
     )
 
+
+
+def attach_foto_panti(
+    db: Session,
+    pantis: list[PantiAsuhan],
+) -> list[PantiAsuhan]:
+    """
+    Mengisi atribut foto_panti dengan foto pertama dari dokumen
+    "foto_verifikasi" pada pengajuan LKSA yang disetujui.
+    Foto dibaca langsung dari bucket Supabase private lewat signed URL
+    sementara (1 jam). Bila tidak ada foto / Supabase gagal, foto_panti
+    = None dan frontend memakai gambar bawaan.
+    """
+
+    ids = [p.id for p in pantis]
+
+    for panti in pantis:
+        panti.foto_panti = None
+
+    if not ids:
+        return pantis
+
+    rows = (
+        db.query(
+            PengajuanLKSA.id_panti,
+            DokumenPengajuanLKSA.path_file,
+        )
+        .join(
+            DokumenPengajuanLKSA,
+            DokumenPengajuanLKSA.id_pengajuan == PengajuanLKSA.id,
+        )
+        .filter(
+            PengajuanLKSA.id_panti.in_(ids),
+            PengajuanLKSA.status_pengajuan == "disetujui",
+            DokumenPengajuanLKSA.jenis_dokumen == "foto_verifikasi",
+            or_(
+                DokumenPengajuanLKSA.mime_type.like("image/%"),
+                DokumenPengajuanLKSA.path_file.ilike("%.jpg"),
+                DokumenPengajuanLKSA.path_file.ilike("%.jpeg"),
+                DokumenPengajuanLKSA.path_file.ilike("%.png"),
+            ),
+        )
+        .order_by(DokumenPengajuanLKSA.id.asc())
+        .all()
+    )
+
+    first_path: dict[int, str] = {}
+    for id_panti, path_file in rows:
+        first_path.setdefault(id_panti, path_file)
+
+    signed = create_lksa_signed_urls(list(first_path.values()))
+
+    for panti in pantis:
+        path = first_path.get(panti.id)
+        panti.foto_panti = signed.get(path) if path else None
+
+    return pantis
 
 
 def get_panti_or_404(
@@ -127,12 +187,14 @@ def get_panti_list(
             PantiAsuhan.alamat.ilike(f"%{wilayah}%")
         )
 
-    return (
+    pantis = (
         query
         .distinct()
         .order_by(PantiAsuhan.id.desc())
         .all()
     )
+
+    return attach_foto_panti(db, pantis)
 
 
 @router.get(
@@ -143,7 +205,8 @@ def get_panti_detail(
     panti_id: int,
     db: Session = Depends(get_db),
 ):
-    return get_panti_or_404(panti_id, db)
+    panti = get_panti_or_404(panti_id, db)
+    return attach_foto_panti(db, [panti])[0]
 
 
 @router.get(

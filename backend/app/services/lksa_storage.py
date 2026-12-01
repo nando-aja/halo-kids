@@ -361,3 +361,59 @@ def create_lksa_signed_url(
             status_code=502,
             detail="Gagal membuat URL dokumen sementara.",
         ) from exc
+
+
+def create_lksa_signed_urls(
+    paths: list[str],
+    expires_in: int = 3600,
+) -> dict[str, str]:
+    """
+    Membuat signed URL sementara untuk BANYAK berkas sekaligus
+    (satu panggilan ke Supabase). Dipakai untuk foto sampul panti
+    di direktori publik.
+
+    Mengembalikan {path_file: signed_url}. Tidak pernah melempar error:
+    bila Supabase gagal, hasilnya kosong supaya direktori tetap tampil
+    memakai gambar bawaan.
+    """
+
+    clean_paths = [
+        path
+        for path in dict.fromkeys(paths)
+        if path
+        and path.startswith("pengajuan_lksa/")
+        and ".." not in Path(path).parts
+    ]
+
+    if not clean_paths:
+        return {}
+
+    try:
+        bucket = _get_private_bucket()
+        results = supabase.storage.from_(bucket).create_signed_urls(
+            clean_paths,
+            expires_in,
+        )
+    except Exception:
+        logger.exception("Gagal membuat signed URL foto panti.")
+        return {}
+
+    base = str(settings.SUPABASE_URL or "").rstrip("/")
+    urls: dict[str, str] = {}
+
+    for item in results or []:
+        if not isinstance(item, dict) or item.get("error"):
+            continue
+
+        path = item.get("path")
+        signed = item.get("signedURL") or item.get("signedUrl")
+
+        if not path or not signed:
+            continue
+
+        if not str(signed).startswith("http"):
+            signed = f"{base}/storage/v1{signed}"
+
+        urls[path] = signed
+
+    return urls

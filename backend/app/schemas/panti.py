@@ -27,5 +27,6 @@ class PantiUpdate(BaseModel):
 
 class PantiResponse(PantiBase):
     id: int
+    foto_panti: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
